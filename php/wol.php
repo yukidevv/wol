@@ -1,27 +1,34 @@
 <?php
-flush();
-/**
- * 起動用Function
- */
-function WakeOnLan($addr, $mac) {
-  $addr_byte = explode(':', $mac);
-  $hw_addr = '';
-  for ($a=0; $a < 6; $a++) $hw_addr .= chr(hexdec($addr_byte[$a]));
-    $msg = chr(255).chr(255).chr(255).chr(255).chr(255).chr(255);
-    for ($a = 1; $a <= 16; $a++) $msg .= $hw_addr;
-      $s = socket_create(AF_INET, SOCK_DGRAM, SOL_UDP);
-      if ($s == false){
-        echo "Error creating socket!\n";
-        echo "Error code is '".socket_last_error($s)."' - " . socket_strerror(socket_last_error($s));
-      } else {
-        $opt_ret = socket_set_option($s, 1, 6, TRUE);
-        if($opt_ret < 0){
-          echo "setsockopt() failed, error: " . strerror($opt_ret) . "\n";
-        }
-        $e = socket_sendto($s, $msg, strlen($msg), 0, $addr, 2050);
-        echo $e;
-        socket_close($s);
-        echo "Magic Packet sent (".$e.") to ".$addr.", MAC=".$mac;
-     }
+
+require_once __DIR__ . '/wol_lib.php';
+
+header('Content-Type: text/html; charset=utf-8');
+
+function wol_show_message($status, $message)
+{
+    http_response_code($status);
+    echo '<p>' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '</p>';
+    echo '<p><a href="../index.html">戻る</a></p>';
+    exit;
 }
-WakeOnLan('192.168.1.255', $_POST['mac']);
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    header('Allow: POST');
+    wol_show_message(405, 'POSTでリクエストしてください。');
+}
+
+$device = $_POST['device'] ?? null;
+if (!is_string($device) || trim($device) === '') {
+    wol_show_message(400, '機器名が必要です。');
+}
+$device = trim($device);
+
+try {
+    wol_wake_device($device);
+} catch (WolException $e) {
+    wol_show_message($e->status(), $e->getMessage());
+} catch (Throwable $e) {
+    wol_show_message(500, 'サーバ内部でエラーが発生しました。');
+}
+
+wol_show_message(200, $device . 'へマジックパケットを送信しました。');

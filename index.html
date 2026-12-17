@@ -9,27 +9,36 @@
 <body>
   <h1>Wake-on-LAN</h1>
   <form method="POST" action="php/wol.php">
-    <label for="mac">MACアドレス:</label>
-    <select id="mac" name="mac" required>
+    <label for="device">ホスト:</label>
+    <select id="device" name="device" required>
       <!-- 動的に作成 -->
     </select>
-    <button type="submit">送信</button>
+    <button id="submit" type="submit">送信</button>
   </form>
+  <p id="error" role="alert"></p>
   <script>
     const fetchData = async () => {
+      const selectBox = document.getElementById("device");
+      const errorBox = document.getElementById("error");
       try {
-        const response = await fetch("data/mac.json");
+        const response = await fetch("php/devices.php");
+        if (!response.ok) {
+          throw new Error("Failure fetch.");
+        }
         const data = await response.json();
-        const selectBox = document.getElementById("mac");
 
+        if (!data.devices || data.devices.length === 0) {
+          throw new Error("No devices.");
+        }
         data.devices.forEach(device => {
           const option = document.createElement('option');
-          option.value = device.mac;
-          option.textContent = `${device.hostName} ${device.mac}`;
+          option.value = device.hostName;
+          option.textContent = device.hostName;
           selectBox.appendChild(option);
         });
       } catch (error) {
-        console.log("Failure fetch.");
+        errorBox.textContent = "機器一覧を読み込めませんでした。";
+        document.getElementById("submit").disabled = true;
       }
     }
     fetchData();
